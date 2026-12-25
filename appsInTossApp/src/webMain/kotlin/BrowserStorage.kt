@@ -11,6 +11,6 @@ class BrowserStorage : KeyValueStorage {
 
 /** Toss app storage survives WebView data clearing that can drop localStorage. */
 class TossStorage(private val client: AppsInTossClient) : KeyValueStorage {
-    override suspend fun read(key: String): String? = client.getStorageItem(key)
-    override suspend fun write(key: String, value: String) = client.setStorageItem(key, value)
+    override suspend fun read(key: String): String? = client.storage.getItem(key)
+    override suspend fun write(key: String, value: String) = client.storage.setItem(key, value)
 }

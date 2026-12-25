@@ -38,16 +38,16 @@ fun main() {
         var nickname by remember { mutableStateOf<String?>(null) }
         var exitRequested by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
-        var insets by remember { mutableStateOf(SafeAreaInsets(0.0, 0.0, 0.0, 0.0)) }
+        var insets by remember { mutableStateOf<SafeAreaInsets?>(null) }
         DisposableEffect(client) { onDispose { client.close() } }
         LaunchedEffect(client) {
-            val userKey = if (client.supports(Capability.USER_ID)) attempt { client.getAnonymousKey() } else null
+            val userKey = if (client.supports(Capability.USER_ID)) attempt { client.user.getAnonymousKey() } else null
             val storage = if (client.supports(Capability.STORAGE)) TossStorage(client) else BrowserStorage()
             game = RpsGame.load(storage, userKey)
         }
         LaunchedEffect(client) {
             if (client.supports(Capability.GAME_PROFILE)) {
-                nickname = (attempt { client.getGameProfile() } as? GameProfile.Found)?.nickname
+                nickname = (attempt { client.game.getUserProfile() } as? GameProfile.Found)?.nickname
             }
         }
         LaunchedEffect(client) {
@@ -68,10 +68,10 @@ fun main() {
             }
         }
         val haptic: (HapticType) -> Unit = { type ->
-            if (client.supports(Capability.HAPTIC)) scope.launchAttempt { client.generateHaptic(type) }
+            if (client.supports(Capability.HAPTIC)) scope.launchAttempt { client.device.triggerHaptic(type) }
         }
         // The opaque Toss navigation bar already sits above the WebView, so the status-bar top inset would add a blank band.
-        Box(Modifier.fillMaxSize().background(Color(0xFFF2F4F6)).padding(bottom = insets.bottom.dp, start = insets.left.dp, end = insets.right.dp)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFFF2F4F6)).padding(bottom = (insets?.bottom ?: 0.0).dp, start = (insets?.left ?: 0.0).dp, end = (insets?.right ?: 0.0).dp)) {
             RpsApp(
                 game = game,
                 nickname = nickname,
@@ -81,7 +81,7 @@ fun main() {
                     exitRequested = false
                     scope.launch {
                         message = try {
-                            client.closeScreen()
+                            client.screen.close()
                             null
                         } catch (e: CancellationException) {
                             throw e
@@ -102,14 +102,14 @@ fun main() {
                     )
                     // Submit only when this round set a new best streak.
                     if (round.outcome == Outcome.WIN && record.streak == record.bestStreak && client.supports(Capability.LEADERBOARD)) {
-                        scope.launchAttempt { client.submitLeaderboardScore(record.bestStreak.toDouble()) }
+                        scope.launchAttempt { client.game.setLeaderboardScore(record.bestStreak.toDouble()) }
                     }
                 },
                 onShare = if (client.supports(Capability.SHARE)) {
                     { text ->
                         scope.launch {
                             message = try {
-                                client.shareText(text)
+                                client.share.sendMessage(text)
                                 null
                             } catch (e: CancellationException) {
                                 throw e
@@ -125,7 +125,7 @@ fun main() {
                     {
                         scope.launch {
                             message = try {
-                                client.openLeaderboard()
+                                client.game.openLeaderboard()
                                 null
                             } catch (e: CancellationException) {
                                 throw e
